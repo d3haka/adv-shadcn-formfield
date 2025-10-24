@@ -6,10 +6,7 @@ export const projectSchema = z.object({
   name: z.string().min(1),
   status: z.enum(PROJECT_STATUSES),
   //if v id falsy ie empty string here return undefined
-  description: z
-    .string()
-    .optional()
-    .transform((v) => v || undefined),
+  description: z.string().transform((v) => v || undefined),
   notifications: z.object({
     email: z.boolean(),
     sms: z.boolean(),

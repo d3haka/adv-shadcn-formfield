@@ -1,12 +1,7 @@
 "use client";
 
 import { createProject } from "@/actions/project";
-import {
-  FormCheckbox,
-  FormInput,
-  FormSelect,
-  FormTextarea,
-} from "@/components/form";
+
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -15,7 +10,6 @@ import {
   FieldDescription,
   FieldError,
   FieldGroup,
-  FieldLabel,
   FieldLegend,
   FieldSeparator,
   FieldSet,
@@ -28,14 +22,17 @@ import {
 } from "@/components/ui/input-group";
 import { SelectItem } from "@/components/ui/select";
 import { PROJECT_STATUSES, projectSchema } from "@/schemas/project";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { XIcon } from "lucide-react";
-import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import z from "zod";
+import { useForm } from "@tanstack/react-form";
+import { Input } from "@/components/ui/input";
+import { useAppForm } from "@/components/form/hooks";
+import { XIcon } from "lucide-react";
+
+type FormData = z.infer<typeof projectSchema>;
 
 export default function Home() {
-  const form = useForm({
+  const form = useAppForm({
     // const form = useForm<z.infer<typeof projectSchema>>({
     defaultValues: {
       name: "",
@@ -48,59 +45,63 @@ export default function Home() {
         push: false,
       },
       users: [{ email: "" }],
+    } satisfies FormData as FormData,
+    validators: {
+      onSubmit: projectSchema,
     },
-    resolver: zodResolver(projectSchema),
+    onSubmit: async ({ value }) => {
+      const res = await createProject(value);
+      if (res.success) {
+        form.reset();
+        toast.success("Project created successfully", {
+          description: (
+            <span className="text-foreground">
+              {JSON.stringify(value, null, 2)}
+            </span>
+          ),
+          className: "whitespace-pre-wrap font-mono text-black",
+        });
+      } else {
+        toast.error("Failed to create the project");
+      }
+      //
+    },
   });
-
-  const {
-    fields: users,
-    append: addUser,
-    remove: removeUser,
-  } = useFieldArray({
-    control: form.control,
-    name: "users",
-  });
-
-  async function onSubmit(data: z.infer<typeof projectSchema>) {
-    const res = await createProject(data);
-    if (res.success) {
-      form.reset();
-      toast.success("Project created successfully", {
-        description: (
-          <span className="text-foreground">
-            {JSON.stringify(data, null, 2)}
-          </span>
-        ),
-        className: "whitespace-pre-wrap font-mono text-black",
-      });
-    } else {
-      toast.error("Failed to create the project");
-    }
-    //
-  }
 
   return (
     <div className="container px-4 mx-auto my-6">
-      <form onSubmit={form.handleSubmit(onSubmit)}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          form.handleSubmit();
+        }}
+      >
         <FieldGroup>
-          <FormInput name="name" label="Name" control={form.control} />
+          <form.AppField name="name">
+            {(field) => <field.Input label="Name" />}
+          </form.AppField>
 
-          <FormSelect control={form.control} name="status" label="Status">
-            {PROJECT_STATUSES.map((status) => (
-              <SelectItem key={status} value={status}>
-                {status}
-              </SelectItem>
-            ))}
-          </FormSelect>
+          <form.AppField name="status">
+            {(field) => (
+              <field.Select label="Status">
+                {PROJECT_STATUSES.map((status) => (
+                  <SelectItem key={status} value={status}>
+                    {status}
+                  </SelectItem>
+                ))}
+              </field.Select>
+            )}
+          </form.AppField>
 
-          <FormTextarea
-            name="description"
-            control={form.control}
-            label="Description"
-            description="Be as specific as possible"
-          />
+          <form.AppField name="description">
+            {(field) => (
+              <field.Textarea
+                label="Description"
+                description="Be as specific as possible"
+              />
+            )}
+          </form.AppField>
 
-          {/* field set for grouping up things into a field */}
           <FieldSet>
             <FieldContent>
               <FieldLegend>Notifications</FieldLegend>
@@ -110,89 +111,96 @@ export default function Home() {
             </FieldContent>
 
             <FieldGroup data-slot="checkbox-group">
-              <FormCheckbox
-                control={form.control}
-                name="notifications.email"
-                label="Email"
-              />
-
-              <FormCheckbox
-                control={form.control}
-                name="notifications.sms"
-                label="Text"
-              />
-
-              <FormCheckbox
-                control={form.control}
-                name="notifications.push"
-                label="In App"
-              />
+              <form.AppField name="notifications.email">
+                {(field) => <field.Checkbox label="Email" />}
+              </form.AppField>
+              <form.AppField name="notifications.sms">
+                {(field) => <field.Checkbox label="Text" />}
+              </form.AppField>
+              <form.AppField name="notifications.push">
+                {(field) => <field.Checkbox label="In App" />}
+              </form.AppField>
             </FieldGroup>
           </FieldSet>
 
           <FieldSeparator />
 
-          <FieldSet>
-            <div className="flex justify-between gap-2 items-center">
-              <FieldContent>
-                <FieldLegend variant="label" className="mb-0">
-                  User Email Addresses
-                </FieldLegend>
-                <FieldDescription>
-                  Add up to 5 people to this project (including yourself)
-                </FieldDescription>
-                {form.formState.errors.users?.root && (
-                  <FieldError errors={[form.formState.errors.users?.root]} />
-                )}
-              </FieldContent>
-
-              <Button
-                variant="outline"
-                type="button"
-                size="sm"
-                onClick={() => addUser({ email: "" })}
-              >
-                Add User
-              </Button>
-            </div>
-
-            <FieldGroup>
-              {users.map((user, index) => (
-                <Controller
-                  key={user.id}
-                  name={`users.${index}.email`}
-                  control={form.control}
-                  render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid}>
-                      <InputGroup>
-                        <InputGroupInput
-                          {...field}
-                          type="email"
-                          aria-label={`User ${index + 1} email`}
-                          id={field.name}
-                          aria-invalid={fieldState.invalid}
-                        />
-                        <InputGroupAddon align="inline-end">
-                          <InputGroupButton
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
-                            onClick={() => removeUser(index)}
-                            aria-label={`Remove user ${index + 1}`}
-                          >
-                            <XIcon />
-                          </InputGroupButton>
-                        </InputGroupAddon>
-                      </InputGroup>
-                      {fieldState.invalid && (
-                        <FieldError errors={[fieldState.error]} />
+          <form.AppField name="users" mode="array">
+            {(field) => {
+              return (
+                <FieldSet>
+                  <div className="flex justify-between gap-2 items-center">
+                    <FieldContent>
+                      <FieldLegend variant="label" className="mb-0">
+                        User Email Addresses
+                      </FieldLegend>
+                      <FieldDescription>
+                        Add up to 5 people to this project (including yourself)
+                      </FieldDescription>
+                      {field.state.meta.errors && (
+                        <FieldError errors={field.state.meta.errors} />
                       )}
-                    </Field>
-                  )}
-                />
-              ))}
-            </FieldGroup>
-          </FieldSet>
+                    </FieldContent>
+
+                    <Button
+                      variant="outline"
+                      type="button"
+                      size="sm"
+                      onClick={() => field.pushValue({ email: "" })}
+                    >
+                      Add User
+                    </Button>
+                  </div>
+
+                  <FieldGroup>
+                    {field.state.value.map((_, index) => (
+                      <form.AppField key={index} name={`users[${index}].email`}>
+                        {(innerField) => {
+                          const isInvalid =
+                            innerField.state.meta.isTouched &&
+                            !innerField.state.meta.isValid;
+
+                          return (
+                            <Field data-invalid={isInvalid}>
+                              <InputGroup>
+                                <InputGroupInput
+                                  type="email"
+                                  aria-label={`User ${index + 1} email`}
+                                  id={innerField.name}
+                                  aria-invalid={isInvalid}
+                                  onBlur={innerField.handleBlur}
+                                  onChange={(e) =>
+                                    innerField.handleChange(e.target.value)
+                                  }
+                                  value={innerField.state.value}
+                                />
+                                <InputGroupAddon align="inline-end">
+                                  <InputGroupButton
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    onClick={() => field.removeValue(index)}
+                                    aria-label={`Remove user ${index + 1}`}
+                                  >
+                                    <XIcon />
+                                  </InputGroupButton>
+                                </InputGroupAddon>
+                              </InputGroup>
+                              {isInvalid && (
+                                <FieldError
+                                  errors={innerField.state.meta.errors}
+                                />
+                              )}
+                            </Field>
+                          );
+                        }}
+                      </form.AppField>
+                    ))}
+                  </FieldGroup>
+                </FieldSet>
+              );
+            }}
+          </form.AppField>
 
           <Button>Create</Button>
         </FieldGroup>
