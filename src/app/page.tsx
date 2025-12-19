@@ -62,7 +62,9 @@ export default function Home() {
           className: "whitespace-pre-wrap font-mono text-black",
         });
       } else {
-        toast.error("Failed to create the project");
+        toast.error("Failed to create the project", {
+          className: "whitespace-pre-wrap font-mono text-destructive",
+        });
       }
       //
     },
